@@ -28,15 +28,23 @@
       --teal-lt:     #e8faf9;
       --gold:        #f4a261;
       --gold-lt:     #fff4e8;
+      --discount:    #e67e22;
+      --discount-lt: #fef3e8;
       --text:        #3a2535;
       --text-muted:  #a07090;
       --radius:      14px;
       --radius-sm:   8px;
       --gap:         10px;
-      --touch-min:   52px;
+      --touch-min:   64px;   /* era 52px — área táctil WCAG++ para tablet 10" */
+      --touch-btn:   64px;   /* altura de botones de acción principales       */
+      --touch-qty:   46px;   /* botones +/- del ticket                        */
       --font:        'Segoe UI', system-ui, sans-serif;
+      --font-action: 1.15rem;
       --shadow-sm:   0 2px 8px rgba(224,69,123,.12);
       --shadow-md:   0 4px 20px rgba(224,69,123,.18);
+      /* Colores de texto con contraste reforzado */
+      --text:        #1a1a2e;   /* era #3a2535 — más oscuro, mayor contraste */
+      --text-muted:  #6b5060;   /* era #a07090 — sube de ~3:1 a ~5:1 sobre blanco */
     }
 
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -53,19 +61,19 @@
 
     /* ── TOPBAR ──────────────────────────────── */
     #topbar {
-      height: 56px;
+      min-height: 72px;           /* era height:56px — crece con el contenido */
       background: var(--surface);
       display: flex;
       align-items: center;
-      padding: 0 18px;
+      padding: 0 20px;
       border-bottom: 2px solid var(--border);
       flex-shrink: 0;
-      gap: 14px;
+      gap: 16px;
       box-shadow: var(--shadow-sm);
     }
 
     #topbar h1 {
-      font-size: 1.1rem;
+      font-size: 1.15rem;
       font-weight: 800;
       color: var(--primary);
       letter-spacing: .03em;
@@ -76,41 +84,47 @@
     /* ── NAV TABS ────────────────────────────── */
     #nav-tabs {
       display: flex;
-      gap: 6px;
+      align-items: center;
+      gap: 12px;                  /* era 6px */
       margin-left: auto;
     }
 
     .tab-btn {
-      height: 40px;
-      padding: 0 16px;
-      border-radius: 20px;
+      min-height: 56px;           /* era height:40px */
+      padding: 0 24px;            /* era 0 16px */
+      border-radius: 9999px;      /* píldora perfecta */
       border: 2px solid transparent;
       background: var(--surface2);
       color: var(--text-muted);
-      font-size: .8rem;
+      font-size: 1rem;            /* era .8rem */
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
       transition: all .2s;
       display: flex;
       align-items: center;
-      gap: 6px;
+      justify-content: center;
+      gap: 8px;                   /* era 6px */
     }
     .tab-btn:hover  { background: var(--primary-lt); color: var(--primary); }
+    .tab-btn:active { transform: scale(.96); }
     .tab-btn.active {
       background: var(--primary);
       color: #fff;
       border-color: var(--primary-dk);
-      box-shadow: var(--shadow-sm);
+      box-shadow: var(--shadow-md);
+      font-weight: 800;
     }
 
     #turno-badge {
-      font-size: .72rem;
+      font-size: .82rem;          /* era .72rem */
+      font-weight: 700;
       color: var(--text-muted);
       white-space: nowrap;
-      padding: 4px 10px;
+      padding: 8px 14px;          /* era 4px 10px */
       background: var(--surface2);
-      border-radius: 20px;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
     }
 
     /* ── MAIN ────────────────────────────────── */
@@ -190,23 +204,23 @@
       border: 2px solid transparent;
       border-radius: var(--radius);
       cursor: pointer;
-      font-size: .68rem;
-      font-weight: 700;
+      font-size: 1rem;          /* era .68rem */
+      font-weight: 800;
       color: #fff;
+      text-shadow: 0 1px 3px rgba(0,0,0,.35);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 2px;
-      padding: 4px 10px;
+      gap: 3px;
+      padding: 6px 14px;        /* era 4px 10px */
       white-space: nowrap;
       transition: transform .1s, box-shadow .15s;
       flex-shrink: 0;
-      text-shadow: 0 1px 2px rgba(0,0,0,.25);
     }
     .cat-btn:active { transform: scale(.93); }
-    .cat-btn.active { border-color: var(--text); box-shadow: var(--shadow-md); transform: scale(1.05); }
-    .cat-btn .cat-ico { font-size: 1.3rem; line-height: 1; }
+    .cat-btn.active { border-color: #fff; box-shadow: var(--shadow-md); transform: scale(1.05); }
+    .cat-btn .cat-ico { font-size: 1.5rem; line-height: 1; }  /* era 1.3rem */
 
     /* Grid productos */
     #prod-grid {
@@ -237,11 +251,17 @@
     }
     .prod-card:hover  { border-color: var(--primary); box-shadow: var(--shadow-sm); }
     .prod-card:active { transform: scale(.96); }
-    .prod-card .p-nombre { font-size: .76rem; font-weight: 600; line-height: 1.3; flex: 1; color: var(--text); }
-    .prod-card .p-precio { font-size: 1rem; font-weight: 800; color: var(--primary); }
-    .prod-card .p-stock  { font-size: .65rem; color: var(--text-muted); }
-    .prod-card .p-stock.low { color: var(--coral); font-weight: 700; }
-    .prod-card .p-stock.neg { color: var(--accent); font-weight: 700; }
+    .prod-card--agotado {
+      opacity: .45;
+      cursor: not-allowed;
+      filter: grayscale(.8);
+      pointer-events: none;  /* bloqueo total — sin click ni :active */
+    }
+    .prod-card .p-nombre { font-size: .88rem; font-weight: 700; line-height: 1.35; flex: 1; color: var(--text); }
+    .prod-card .p-precio { font-size: 1.15rem; font-weight: 900; color: var(--primary); }
+    .prod-card .p-stock  { font-size: .72rem; color: var(--text-muted); font-weight: 600; }
+    .prod-card .p-stock.low { color: var(--coral); font-weight: 800; }
+    .prod-card .p-stock.neg { color: var(--accent); font-weight: 800; }
 
     /* Panel derecho — Ticket */
     #panel-right {
@@ -282,28 +302,44 @@
       align-items: center;
       border: 1px solid var(--border);
     }
-    .ticket-row .tr-nombre { font-size: .75rem; font-weight: 600; grid-column: 1; }
-    .ticket-row .tr-precio { font-size: .8rem; color: var(--primary); font-weight: 800; text-align: right; }
-    .ticket-row .tr-qty    { display: flex; align-items: center; gap: 5px; grid-column: 1; }
+    .ticket-row .tr-nombre { font-size: .88rem; font-weight: 700; grid-column: 1; color: var(--text); }
+    .ticket-row .tr-precio { font-size: .95rem; color: var(--primary); font-weight: 900; text-align: right; }
+    .ticket-row .tr-qty    { display: flex; align-items: center; gap: 7px; grid-column: 1; }
 
     .qty-btn {
-      width: 26px; height: 26px;
+      width: var(--touch-qty); height: var(--touch-qty);  /* era 26x26 */
       border: 2px solid var(--border);
       background: var(--surface);
-      border-radius: 6px;
+      border-radius: 10px;
       color: var(--text);
-      font-size: 1rem;
+      font-size: 1.5rem;        /* era 1rem */
+      font-weight: 700;
       cursor: pointer;
       display: flex; align-items: center; justify-content: center;
+      transition: background .15s, border-color .15s;
+      flex-shrink: 0;
     }
-    .qty-btn:hover { background: var(--primary-lt); border-color: var(--primary); }
-    .qty-num { font-size: .82rem; font-weight: 800; min-width: 22px; text-align: center; color: var(--text); }
+    .qty-btn:hover  { background: var(--primary-lt); border-color: var(--primary); }
+    .qty-btn:active { transform: scale(.92); }
+    .qty-btn:disabled { opacity: .35; cursor: not-allowed; background: var(--surface2); border-color: var(--border); }
+    .qty-num {
+      font-size: 1.1rem;        /* era .82rem */
+      font-weight: 900;
+      min-width: 28px;
+      text-align: center;
+      color: var(--text);
+    }
 
     .btn-del {
-      width: 26px; height: 26px;
+      width: var(--touch-qty); height: var(--touch-qty);  /* era 26x26 */
       background: none; border: none;
-      color: var(--coral); cursor: pointer; font-size: .9rem;
+      color: var(--coral); cursor: pointer;
+      font-size: 1.2rem;        /* era .9rem */
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 8px;
+      transition: background .15s;
     }
+    .btn-del:hover { background: var(--coral-lt); }
 
     /* Ticket footer */
     #ticket-footer {
@@ -317,16 +353,16 @@
     }
 
     .total-row { display: flex; justify-content: space-between; align-items: baseline; }
-    .total-label { font-size: .8rem; color: var(--text-muted); font-weight: 600; }
-    .total-valor { font-size: 1.7rem; font-weight: 900; color: var(--primary); }
+    .total-label { font-size: .9rem; color: var(--text-muted); font-weight: 700; }   /* era .8rem */
+    .total-valor { font-size: 2rem;  font-weight: 900; color: var(--primary); }       /* era 1.7rem */
 
     #btn-cobrar {
-      height: 54px;
+      height: var(--touch-btn);   /* era 54px → 64px */
       background: linear-gradient(135deg, var(--primary), var(--primary-dk));
       border: none;
       border-radius: var(--radius);
       color: #fff;
-      font-size: 1.1rem;
+      font-size: 1.25rem;         /* era 1.1rem */
       font-weight: 900;
       cursor: pointer;
       letter-spacing: .05em;
@@ -342,9 +378,11 @@
       border: 2px solid var(--border);
       border-radius: var(--radius-sm);
       color: var(--text-muted);
-      font-size: .75rem;
-      padding: 6px;
+      font-size: .9rem;           /* era .75rem */
+      font-weight: 700;
+      padding: 10px 14px;         /* era 6px */
       cursor: pointer;
+      transition: color .2s, border-color .2s;
     }
     #btn-limpiar:hover { color: var(--coral); border-color: var(--coral); }
 
@@ -373,57 +411,63 @@
       background: var(--surface);
       border-radius: var(--radius);
       border: 2px solid var(--border);
-      padding: 24px;
-      max-width: 520px;
+      padding: 28px;              /* era 24px */
+      max-width: 560px;           /* era 520px — un poco más ancho para los inputs */
       box-shadow: var(--shadow-sm);
     }
 
     .form-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 14px;
+      gap: 18px;                  /* era 14px */
     }
     .form-grid .full { grid-column: 1 / -1; }
 
     .form-label {
       display: block;
-      font-size: .75rem;
-      font-weight: 700;
+      font-size: .88rem;          /* era .75rem — legible sin acercar la tablet */
+      font-weight: 800;           /* era 700 */
       color: var(--text-muted);
-      margin-bottom: 5px;
+      margin-bottom: 7px;         /* era 5px — más aire */
       text-transform: uppercase;
       letter-spacing: .04em;
     }
 
     .form-input, .form-select {
       width: 100%;
-      height: 42px;
+      height: 52px;               /* era 42px — zona táctil cómoda */
       background: var(--surface2);
       border: 2px solid var(--border);
       border-radius: var(--radius-sm);
       color: var(--text);
-      padding: 0 12px;
-      font-size: .9rem;
+      padding: 0 16px;            /* era 0 12px */
+      font-size: 1rem;            /* era .9rem */
+      font-weight: 600;
       outline: none;
-      transition: border-color .2s;
+      transition: border-color .2s, box-shadow .2s;
       font-family: var(--font);
     }
-    .form-input:focus, .form-select:focus { border-color: var(--primary); }
+    .form-input:focus, .form-select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-lt);  /* halo de foco visible */
+    }
 
     .btn-primary {
-      height: 46px;
+      height: var(--touch-btn);   /* era 46px → 64px */
       background: linear-gradient(135deg, var(--primary), var(--primary-dk));
       border: none;
       border-radius: var(--radius-sm);
       color: #fff;
-      font-size: .95rem;
+      font-size: 1.15rem;         /* era .95rem */
       font-weight: 800;
       cursor: pointer;
-      padding: 0 24px;
-      box-shadow: var(--shadow-sm);
-      transition: filter .2s;
+      padding: 0 28px;
+      box-shadow: var(--shadow-md);
+      transition: filter .2s, transform .1s;
+      letter-spacing: .03em;
     }
     .btn-primary:hover    { filter: brightness(1.08); }
+    .btn-primary:active   { transform: scale(.97); }
     .btn-primary:disabled { opacity: .4; cursor: not-allowed; }
 
     /* ════════════════════════════════════════════
@@ -439,17 +483,17 @@
     .inv-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: .82rem;
+      font-size: .9rem;           /* era .82rem */
       background: var(--surface);
     }
 
     .inv-table thead th {
       background: var(--primary);
       color: #fff;
-      padding: 10px 12px;
+      padding: 13px 14px;         /* era 10px 12px */
       text-align: left;
-      font-weight: 700;
-      font-size: .75rem;
+      font-weight: 800;
+      font-size: .82rem;          /* era .75rem */
       text-transform: uppercase;
       letter-spacing: .04em;
       white-space: nowrap;
@@ -457,48 +501,106 @@
 
     .inv-table tbody tr { border-bottom: 1px solid var(--border); transition: background .15s; }
     .inv-table tbody tr:hover { background: var(--primary-lt); }
-    .inv-table tbody td { padding: 9px 12px; color: var(--text); vertical-align: middle; }
+    .inv-table tbody td { padding: 13px 14px; color: var(--text); vertical-align: middle; } /* era 9px 12px */
 
     .stock-neg { color: var(--accent); font-weight: 800; }
-    .stock-low { color: var(--coral); font-weight: 700; }
+    .stock-low { color: var(--coral); font-weight: 800; }
 
-    .stock-edit-wrap { display: flex; align-items: center; gap: 6px; }
+    .stock-edit-wrap { display: flex; align-items: center; gap: 8px; }
     .stock-input {
-      width: 70px;
-      height: 32px;
+      width: 80px;                /* era 70px */
+      height: 46px;               /* era 32px */
       border: 2px solid var(--border);
-      border-radius: 6px;
+      border-radius: 8px;
       background: var(--surface2);
       color: var(--text);
-      padding: 0 8px;
-      font-size: .85rem;
+      padding: 0 10px;
+      font-size: 1rem;            /* era .85rem */
       font-weight: 700;
       outline: none;
       text-align: center;
-      transition: border-color .2s;
+      transition: border-color .2s, box-shadow .2s;
     }
-    .stock-input:focus { border-color: var(--primary); }
+    .stock-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-lt);
+    }
 
     .btn-stock-save {
-      height: 32px;
-      padding: 0 12px;
+      height: 46px;               /* era 32px */
+      padding: 0 16px;            /* era 0 12px */
       background: var(--teal);
       border: none;
-      border-radius: 6px;
+      border-radius: 8px;
       color: #fff;
-      font-size: .75rem;
-      font-weight: 700;
+      font-size: .88rem;          /* era .75rem */
+      font-weight: 800;
       cursor: pointer;
-      transition: filter .15s;
+      white-space: nowrap;
+      transition: filter .15s, transform .1s;
     }
-    .btn-stock-save:hover { filter: brightness(1.1); }
+    .btn-stock-save:hover  { filter: brightness(1.1); }
+    .btn-stock-save:active { transform: scale(.96); }
+
+    /* ── TOGGLE BAJO STOCK ───────────────────────── */
+    .inv-btn-toggle {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 24px;
+      border-radius: var(--radius-sm);
+      font-size: 1.1rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      border: 2px solid;
+      outline: none;
+      flex-shrink: 0;
+      transition: background .2s, color .2s, border-color .2s, box-shadow .2s, transform .1s;
+      letter-spacing: .01em;
+    }
+    .inv-btn-toggle:active { transform: scale(.96); }
+
+    .inv-btn-toggle--off {
+      background: var(--surface);
+      color: var(--text-muted);
+      border-color: var(--border);
+    }
+    .inv-btn-toggle--off:hover {
+      background: var(--coral-lt);
+      color: var(--coral);
+      border-color: var(--coral);
+    }
+
+    .inv-btn-toggle--on {
+      background: linear-gradient(135deg, var(--coral), #e8523f);
+      color: #fff;
+      border-color: #e8523f;
+      box-shadow: 0 4px 14px rgba(255,123,107,.40);
+    }
+
+    .inv-toggle-pill {
+      border-radius: 20px;
+      padding: 2px 9px;
+      font-size: .72rem;
+      font-weight: 900;
+      letter-spacing: .06em;
+    }
+    .inv-toggle-pill--off {
+      background: var(--border);
+      color: var(--text-muted);
+    }
+    .inv-toggle-pill--on {
+      background: rgba(255,255,255,.25);
+      color: #fff;
+    }
 
     /* ════════════════════════════════════════════
        VISTA: REPORTES
     ════════════════════════════════════════════ */
     .reportes-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 16px;
       margin-bottom: 24px;
     }
@@ -513,16 +615,18 @@
       gap: 8px;
       box-shadow: var(--shadow-sm);
     }
-    .kpi-card.pink   { border-color: var(--primary); background: var(--primary-lt); }
-    .kpi-card.purple { border-color: var(--accent);  background: var(--accent-lt); }
-    .kpi-card.teal   { border-color: var(--teal);    background: var(--teal-lt); }
+    .kpi-card.pink     { border-color: var(--primary);  background: var(--primary-lt); }
+    .kpi-card.purple   { border-color: var(--accent);   background: var(--accent-lt); }
+    .kpi-card.teal     { border-color: var(--teal);     background: var(--teal-lt); }
+    .kpi-card.discount { border-color: var(--discount); background: var(--discount-lt); }
 
-    .kpi-label { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
-    .kpi-valor { font-size: 1.9rem; font-weight: 900; color: var(--text); line-height: 1.1; }
-    .kpi-card.pink   .kpi-valor { color: var(--primary); }
-    .kpi-card.purple .kpi-valor { color: var(--accent); }
-    .kpi-card.teal   .kpi-valor { color: var(--teal); }
-    .kpi-sub { font-size: .72rem; color: var(--text-muted); }
+    .kpi-label { font-size: .8rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }   /* era .72rem / 700 */
+    .kpi-valor { font-size: 2rem;  font-weight: 900; color: var(--text); line-height: 1.1; }  /* era 1.9rem */
+    .kpi-card.pink     .kpi-valor { color: var(--primary); }
+    .kpi-card.purple   .kpi-valor { color: var(--accent); }
+    .kpi-card.teal     .kpi-valor { color: var(--teal); }
+    .kpi-card.discount .kpi-valor { color: var(--discount); }
+    .kpi-sub { font-size: .78rem; font-weight: 600; color: var(--text-muted); }  /* era .72rem */
 
     .rep-table-wrap {
       background: var(--surface);
@@ -540,27 +644,28 @@
     .rep-table thead th {
       background: var(--accent);
       color: #fff;
-      padding: 10px 14px;
+      padding: 13px 14px;         /* era 10px 14px */
       text-align: left;
-      font-weight: 700;
-      font-size: .75rem;
+      font-weight: 800;
+      font-size: .82rem;          /* era .75rem */
       text-transform: uppercase;
     }
     .rep-table tbody tr { border-bottom: 1px solid var(--border); }
     .rep-table tbody tr:hover { background: var(--accent-lt); }
-    .rep-table tbody td { padding: 9px 14px; }
+    .rep-table tbody td { padding: 12px 14px; font-size: .88rem; }  /* era 9px / sin font-size explícito */
 
     /* ── BOTÓN CIERRE DE DÍA ─────────────────── */
     .btn-cierre {
-      height: 46px;
-      padding: 0 20px;
+      height: var(--touch-btn);   /* era 46px → 64px */
+      padding: 0 24px;            /* era 0 20px */
       background: linear-gradient(135deg, #c0392b, #96281b);
       border: none;
       border-radius: var(--radius-sm);
       color: #fff;
-      font-size: .92rem;
+      font-size: 1.05rem;         /* era .92rem */
       font-weight: 800;
       cursor: pointer;
+      white-space: nowrap;
       box-shadow: 0 4px 14px rgba(192,57,43,.35);
       transition: filter .2s, transform .1s;
       letter-spacing: .02em;
@@ -684,19 +789,20 @@
         <!-- Grid productos -->
         <div id="prod-grid">
           <template x-for="p in productosFiltrados" :key="p.id">
-            <div class="prod-card" @click="agregarItem(p)">
+            <div class="prod-card"
+                 :class="{ 'prod-card--agotado': p.stock_actual <= 0 }"
+                 @click="agregarItem(p)">
               <span class="p-nombre" x-text="p.nombre"></span>
               <span class="p-precio" x-text="'$' + Number(p.precio_venta).toFixed(2)"></span>
+              <!-- Badge agotado -->
+              <span x-show="p.stock_actual <= 0"
+                    style="display:inline-block;background:#e53e3e;color:#fff;font-size:.6rem;font-weight:800;padding:2px 7px;border-radius:20px;letter-spacing:.04em;text-transform:uppercase;margin-top:2px;">
+                Agotado
+              </span>
               <span class="p-stock"
-                    :class="{
-                      low: p.stock_actual <= p.stock_minimo && p.stock_actual > 0,
-                      neg: p.stock_actual < 0
-                    }"
-                    x-text="p.stock_actual < 0
-                      ? '⚠ Stock: ' + p.stock_actual
-                      : p.stock_actual === 0
-                        ? '⚠ Sin stock'
-                        : 'Stock: ' + p.stock_actual">
+                    x-show="p.stock_actual > 0"
+                    :class="{ low: p.stock_actual <= p.stock_minimo }"
+                    x-text="'Stock: ' + p.stock_actual">
               </span>
             </div>
           </template>
@@ -723,7 +829,12 @@
               <div class="tr-qty">
                 <button class="qty-btn" @click="cambiarQty(idx, -1)">−</button>
                 <span class="qty-num" x-text="item.qty"></span>
-                <button class="qty-btn" @click="cambiarQty(idx, +1)">+</button>
+                <button class="qty-btn"
+                        :disabled="item.qty >= item.stock_actual"
+                        :style="item.qty >= item.stock_actual
+                          ? 'opacity:.35;cursor:not-allowed;background:var(--surface2);border-color:var(--border);'
+                          : ''"
+                        @click="cambiarQty(idx, +1)">+</button>
                 <button class="btn-del" @click="quitarItem(idx)">✕</button>
               </div>
             </div>
@@ -736,6 +847,14 @@
         </div>
 
         <div id="ticket-footer">
+          <div class="total-row" style="font-size:.85rem;opacity:.75;">
+            <span class="total-label">Subtotal</span>
+            <span x-text="'$' + subtotal.toFixed(2)"></span>
+          </div>
+          <div class="total-row" x-show="descuentoFijo > 0" style="font-size:.85rem;">
+            <span class="total-label" style="color:#e53e3e;">Descuento</span>
+            <span style="color:#e53e3e;" x-text="'- $' + descuentoFijo.toFixed(2)"></span>
+          </div>
           <div class="total-row">
             <span class="total-label">TOTAL USD</span>
             <span class="total-valor" x-text="'$' + total.toFixed(2)"></span>
@@ -746,6 +865,16 @@
                   @click="cobrar()">
             <span x-show="!procesando">💵 COBRAR EN EFECTIVO</span>
             <span x-show="procesando">Procesando…</span>
+          </button>
+
+          <button id="btn-descuento"
+                  :disabled="ticket.length === 0"
+                  @click="aplicarDescuento()"
+                  style="background:var(--gold,#ed8936);color:#fff;border:none;border-radius:var(--radius-sm);
+                         padding:0;height:var(--touch-btn);font-size:1.1rem;font-weight:800;
+                         cursor:pointer;width:100%;margin-top:4px;letter-spacing:.02em;
+                         box-shadow:0 3px 10px rgba(244,162,97,.35);transition:filter .2s;">
+            🏷️ Aplicar Descuento
           </button>
 
           <button id="btn-limpiar" @click="limpiarTicket()">🗑 Limpiar ticket</button>
@@ -823,7 +952,42 @@
          VISTA: INVENTARIO
     ══════════════════════════════════ -->
     <div class="vista-panel" x-show="vista === 'inventario'">
-      <div class="vista-titulo">📦 Gestión de Inventario</div>
+
+      <!-- Encabezado + toolbar -->
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+        <div class="vista-titulo" style="margin-bottom:0">📦 Gestión de Inventario
+          <span style="font-size:.75rem;font-weight:600;color:var(--text-muted);margin-left:6px;"
+                x-text="inventarioMostrado.length + ' producto(s)'"></span>
+        </div>
+
+        <!-- Toolbar -->
+        <div style="display:flex;flex-direction:row;align-items:stretch;gap:1rem;width:100%;margin-bottom:4px;">
+
+          <!-- Filtro de categoría -->
+          <select class="form-select"
+                  x-model="filtroCategoria"
+                  style="flex-grow:1;font-size:1rem;padding:15px 16px;height:auto;font-weight:600;">
+            <option value="">📂 Todas las categorías</option>
+            <template x-for="c in categorias" :key="c.id">
+              <option :value="c.id" x-text="c.icono + ' ' + c.nombre"></option>
+            </template>
+          </select>
+
+          <!-- Botón toggle Bajo Stock -->
+          <button @click="ordenarBajoStock = !ordenarBajoStock"
+                  :class="ordenarBajoStock ? 'inv-btn-toggle--on' : 'inv-btn-toggle--off'"
+                  class="inv-btn-toggle">
+            <span style="font-size:1.2rem;line-height:1;">📉</span>
+            <span>Alerta de Compras</span>
+            <!-- Pill de estado -->
+            <span class="inv-toggle-pill"
+                  :class="ordenarBajoStock ? 'inv-toggle-pill--on' : 'inv-toggle-pill--off'"
+                  x-text="ordenarBajoStock ? 'ON' : 'OFF'">
+            </span>
+          </button>
+
+        </div>
+      </div>
 
       <div class="inv-table-wrap">
         <table class="inv-table">
@@ -834,10 +998,11 @@
               <th>Precio Venta</th>
               <th>Stock Actual</th>
               <th>Ajustar Stock</th>
+              <th style="text-align:center;">Eliminar</th>
             </tr>
           </thead>
           <tbody>
-            <template x-for="p in _productos" :key="p.id">
+            <template x-for="p in inventarioMostrado" :key="p.id">
               <tr>
                 <td x-text="p.nombre"></td>
                 <td x-text="nombreCategoria(p.categoria_id)"></td>
@@ -849,11 +1014,18 @@
                         }"
                         x-text="p.stock_actual">
                   </span>
+                  <!-- Indicador de reabastecimiento urgente -->
+                  <span x-show="p.stock_actual <= p.stock_minimo && p.stock_actual >= 0"
+                        style="margin-left:6px;font-size:.58rem;font-weight:800;background:#fff0ee;
+                               color:var(--coral);border:1px solid var(--coral);border-radius:10px;
+                               padding:1px 6px;vertical-align:middle;text-transform:uppercase;
+                               letter-spacing:.04em;white-space:nowrap;">
+                    Reabastecer
+                  </span>
                 </td>
                 <td>
                   <div class="stock-edit-wrap">
                     <input class="stock-input" type="number"
-                           :x-ref="'stock-' + p.id"
                            :id="'stock-' + p.id"
                            :value="p.stock_actual"
                            @keydown.enter="actualizarStock(p, $el.value)" />
@@ -863,8 +1035,21 @@
                     </button>
                   </div>
                 </td>
+                <td style="text-align:center;">
+                  <button @click="eliminarProducto(p.id, p.nombre)"
+                          title="Eliminar producto"
+                          style="background:#e53e3e;color:#fff;border:none;border-radius:6px;padding:5px 10px;cursor:pointer;font-size:.85rem;line-height:1;">
+                    🗑️
+                  </button>
+                </td>
               </tr>
             </template>
+
+            <tr x-show="inventarioMostrado.length === 0 && !cargando">
+              <td colspan="6" style="text-align:center;padding:32px;color:var(--text-muted);font-size:.85rem;">
+                Sin productos para esta categoría.
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -899,9 +1084,9 @@
       <!-- KPI Cards -->
       <div class="reportes-grid">
         <div class="kpi-card pink">
-          <span class="kpi-label">💵 Ventas Totales</span>
+          <span class="kpi-label">💵 Ventas Totales Reales</span>
           <span class="kpi-valor" x-text="'$' + reporte.ingresos.toFixed(2)"></span>
-          <span class="kpi-sub" x-text="reporte.ventas + ' transacción(es) hoy'"></span>
+          <span class="kpi-sub" x-text="reporte.ventas + ' transacción(es) · ya con descuentos'"></span>
         </div>
         <div class="kpi-card purple">
           <span class="kpi-label">🛍 Artículos Vendidos</span>
@@ -909,9 +1094,14 @@
           <span class="kpi-sub">unidades despachadas</span>
         </div>
         <div class="kpi-card teal">
-          <span class="kpi-label">📈 Ganancia Neta</span>
+          <span class="kpi-label">📈 Ganancia Neta Real</span>
           <span class="kpi-valor" x-text="'$' + reporte.utilidad.toFixed(2)"></span>
-          <span class="kpi-sub">venta − costo de compra</span>
+          <span class="kpi-sub">utilidad bruta − descuentos</span>
+        </div>
+        <div class="kpi-card discount">
+          <span class="kpi-label">🎁 Descuentos Otorgados</span>
+          <span class="kpi-valor" x-text="'$' + reporte.descuentos.toFixed(2)"></span>
+          <span class="kpi-sub" x-text="reporte.descuentos > 0 ? 'aplicados en caja hoy' : 'sin descuentos hoy'"></span>
         </div>
       </div>
 
@@ -941,14 +1131,37 @@
                     x-text="'$' + (r.cantidad * (r.precio_unitario - r.costo_compra)).toFixed(2)"></td>
               </tr>
             </template>
-            <!-- Fila de totales -->
-            <tr style="background:var(--primary-lt);font-weight:900;border-top:2px solid var(--border);">
-              <td>TOTAL</td>
-              <td style="text-align:center" x-text="reporte.unidades"></td>
+            <!-- Fila SUBTOTAL bruto -->
+            <tr style="background:var(--surface2);font-weight:700;border-top:2px solid var(--border);">
+              <td style="color:var(--text-muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;">Subtotal Bruto</td>
+              <td style="text-align:center;color:var(--text-muted);" x-text="reporte.unidades"></td>
               <td></td>
               <td></td>
-              <td style="text-align:right;color:var(--primary)" x-text="'$' + reporte.ingresos.toFixed(2)"></td>
-              <td style="text-align:right;color:var(--teal)" x-text="'$' + reporte.utilidad.toFixed(2)"></td>
+              <td style="text-align:right;color:var(--text-muted);" x-text="'$' + reporte.subtotalBruto.toFixed(2)"></td>
+              <td style="text-align:right;color:var(--text-muted);" x-text="'$' + reporte.utilidadBruta.toFixed(2)"></td>
+            </tr>
+            <!-- Fila DESCUENTOS (solo visible si hay descuentos) -->
+            <tr x-show="reporte.descuentos > 0"
+                style="background:#fff5f5;font-weight:700;">
+              <td style="color:#e53e3e;font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;">🎁 Descuentos</td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td style="text-align:right;color:#e53e3e;font-weight:800;"
+                  x-text="'− $' + reporte.descuentos.toFixed(2)"></td>
+              <td style="text-align:right;color:#e53e3e;font-weight:800;"
+                  x-text="'− $' + reporte.descuentos.toFixed(2)"></td>
+            </tr>
+            <!-- Fila TOTAL NETO -->
+            <tr style="background:var(--primary-lt);font-weight:900;border-top:2px solid var(--primary);">
+              <td style="color:var(--primary);font-size:.82rem;text-transform:uppercase;letter-spacing:.04em;">Total Neto</td>
+              <td style="text-align:center;" x-text="reporte.unidades"></td>
+              <td></td>
+              <td></td>
+              <td style="text-align:right;color:var(--primary);font-size:1rem;"
+                  x-text="'$' + reporte.ingresos.toFixed(2)"></td>
+              <td style="text-align:right;color:var(--teal);font-size:1rem;"
+                  x-text="'$' + reporte.utilidad.toFixed(2)"></td>
             </tr>
           </tbody>
         </table>

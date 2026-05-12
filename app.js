@@ -25,8 +25,13 @@ function posApp() {
     catActiva:          null,
     query:              '',
 
+    // ── INVENTARIO ────────────────────────────────────────
+    filtroCategoria:  '',
+    ordenarBajoStock: false,
+
     // ── TICKET (POS) ──────────────────────────────────────
     ticket:             [],
+    descuentoFijo:      0,
 
     // ── FORMULARIO AGREGAR PRODUCTO ───────────────────────
     formProd: {
@@ -41,11 +46,14 @@ function posApp() {
 
     // ── REPORTE ───────────────────────────────────────────
     reporte: {
-      ingresos:  0,
-      unidades:  0,
-      utilidad:  0,
-      ventas:    0,
-      detalle:   [],
+      subtotalBruto: 0,   // suma cruda sin descuentos
+      ingresos:      0,   // subtotalBruto − descuentos
+      unidades:      0,
+      utilidadBruta: 0,   // utilidad sin restar descuentos
+      utilidad:      0,   // utilidadBruta − descuentos
+      ventas:        0,
+      descuentos:    0,
+      detalle:       [],
     },
 
     // ════════════════════════════════════════════
@@ -146,17 +154,39 @@ function posApp() {
       return this.categorias.find(c => c.id === catId)?.nombre ?? '—';
     },
 
+    get inventarioMostrado() {
+      let lista = this.filtroCategoria
+        ? this._productos.filter(p => p.categoria_id === this.filtroCategoria)
+        : [...this._productos];
+
+      if (this.ordenarBajoStock) {
+        lista = lista.slice().sort((a, b) => a.stock_actual - b.stock_actual);
+      }
+
+      return lista;
+    },
+
     // ════════════════════════════════════════════
     // TICKET / POS
     // ════════════════════════════════════════════
-    get total() {
+    get subtotal() {
       return this.ticket.reduce((acc, i) => acc + Number(i.precio_venta) * i.qty, 0);
+    },
+    get total() {
+      return Math.max(0, this.subtotal - this.descuentoFijo);
     },
 
     agregarItem(prod) {
-      // Permite stock negativo: sin bloqueo por stock
+      if (prod.stock_actual <= 0) {
+        this.toast('⚠️ Producto agotado, no se puede agregar', true);
+        return;
+      }
       const existing = this.ticket.find(i => i.id === prod.id);
       if (existing) {
+        if (existing.qty >= prod.stock_actual) {
+          this.toast('⚠️ Stock máximo alcanzado para "' + prod.nombre + '"', true);
+          return;
+        }
         existing.qty++;
       } else {
         this.ticket.push({ ...prod, qty: 1 });
@@ -172,7 +202,40 @@ function posApp() {
 
     quitarItem(idx) { this.ticket.splice(idx, 1); },
 
-    limpiarTicket() { this.ticket = []; },
+    limpiarTicket() { this.ticket = []; this.descuentoFijo = 0; },
+
+    async eliminarProducto(id, nombre) {
+      if (!confirm(`¿Estás segura de eliminar "${nombre}" del sistema?`)) return;
+
+      const { error } = await sb
+        .from('productos')
+        .update({ activo: false })
+        .eq('id', id);
+
+      if (error) {
+        this.toast(`❌ Error al eliminar: ${error.message}`, true);
+        return;
+      }
+
+      this._productos        = this._productos.filter(p => p.id !== id);
+      this.productosFiltrados = this.productosFiltrados.filter(p => p.id !== id);
+      this.toast(`🗑️ "${nombre}" eliminado del sistema.`);
+    },
+
+    aplicarDescuento() {
+      const raw = prompt('Ingrese la cantidad a descontar en dólares ($):');
+      if (raw === null) return;
+      const monto = parseFloat(raw);
+      if (isNaN(monto) || monto < 0) {
+        alert('Valor inválido. Ingrese un número positivo.');
+        return;
+      }
+      if (monto > this.subtotal) {
+        alert(`El descuento ($${monto.toFixed(2)}) no puede superar el subtotal ($${this.subtotal.toFixed(2)}).`);
+        return;
+      }
+      this.descuentoFijo = monto;
+    },
 
     // ════════════════════════════════════════════
     // COBRAR — permite stock negativo
@@ -189,7 +252,7 @@ function posApp() {
 
         const { data: venta, error: eVenta } = await sb
           .from('ventas')
-          .insert({ total: totalVenta, metodo_pago: 'Efectivo' })
+          .insert({ total: totalVenta, metodo_pago: 'Efectivo', descuento_aplicado: this.descuentoFijo })
           .select('id')
           .single();
 
@@ -321,17 +384,21 @@ function posApp() {
         // Ventas del día
         const { data: ventas, error: eV } = await sb
           .from('ventas')
-          .select('id, total')
+          .select('id, total, descuento_aplicado')
           .gte('fecha', inicio)
           .lt('fecha', fin);
         if (eV) throw eV;
 
         if (!ventas.length) {
-          this.reporte = { ingresos: 0, unidades: 0, utilidad: 0, ventas: 0, detalle: [] };
+          this.reporte = {
+            subtotalBruto: 0, ingresos: 0, unidades: 0,
+            utilidadBruta: 0, utilidad: 0, ventas: 0, descuentos: 0, detalle: [],
+          };
           return;
         }
 
-        const ventaIds = ventas.map(v => v.id);
+        const ventaIds   = ventas.map(v => v.id);
+        const totalDescuentosHoy = ventas.reduce((a, v) => a + Number(v.descuento_aplicado ?? 0), 0);
 
         // Detalle de ventas con costo_compra
         const { data: detalles, error: eD } = await sb
@@ -340,7 +407,7 @@ function posApp() {
           .in('venta_id', ventaIds);
         if (eD) throw eD;
 
-        let ingresos = 0, unidades = 0, utilidad = 0;
+        let subtotalBruto = 0, unidades = 0, utilidadBruta = 0;
         const mapaProducto = {};
 
         detalles.forEach(d => {
@@ -349,9 +416,9 @@ function posApp() {
           const cantidad = d.cantidad;
           const nombre   = d.productos?.nombre ?? '—';
 
-          ingresos += precio * cantidad;
-          unidades += cantidad;
-          utilidad += (precio - costo) * cantidad;
+          subtotalBruto += precio * cantidad;
+          unidades      += cantidad;
+          utilidadBruta += (precio - costo) * cantidad;
 
           if (!mapaProducto[d.producto_id]) {
             mapaProducto[d.producto_id] = { nombre, cantidad: 0, precio_unitario: precio, costo_compra: costo };
@@ -360,10 +427,13 @@ function posApp() {
         });
 
         this.reporte = {
-          ingresos,
+          subtotalBruto,
+          ingresos:      subtotalBruto - totalDescuentosHoy,
           unidades,
-          utilidad,
-          ventas: ventas.length,
+          utilidadBruta,
+          utilidad:      utilidadBruta - totalDescuentosHoy,
+          ventas:        ventas.length,
+          descuentos:    totalDescuentosHoy,
           detalle: Object.values(mapaProducto).sort((a, b) => b.cantidad - a.cantidad),
         };
 
@@ -383,15 +453,14 @@ function posApp() {
       const inicio = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).toISOString();
       const fin    = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1).toISOString();
 
-      // Obtener ventas del día
       const { data: ventas, error: eV } = await sb
         .from('ventas')
-        .select('id, fecha, total, metodo_pago')
+        .select('id, fecha, total, metodo_pago, descuento_aplicado')
         .gte('fecha', inicio)
         .lt('fecha', fin)
         .order('fecha');
-
       if (eV) throw eV;
+
       if (!ventas.length) {
         this.toast('No hay ventas hoy para exportar', true);
         return false;
@@ -402,10 +471,9 @@ function posApp() {
         .from('detalle_ventas')
         .select('cantidad, precio_unitario, producto_id, productos(nombre, costo_compra)')
         .in('venta_id', ventaIds);
-
       if (eD) throw eD;
 
-      // Agregar por producto
+      // ── Agregar por producto ───────────────────
       const mapaProducto = {};
       detalles.forEach(d => {
         const pid    = d.producto_id;
@@ -413,132 +481,165 @@ function posApp() {
         const costo  = Number(d.productos?.costo_compra ?? 0);
         if (!mapaProducto[pid]) {
           mapaProducto[pid] = {
-            nombre:   d.productos?.nombre ?? '—',
-            cantidad: 0,
-            precio,
-            costo,
-            total:    0,
-            utilidad: 0,
+            nombre: d.productos?.nombre ?? '—',
+            cantidad: 0, precio, costo, subtotal: 0, utilidad: 0,
           };
         }
         mapaProducto[pid].cantidad += d.cantidad;
-        mapaProducto[pid].total    += precio * d.cantidad;
+        mapaProducto[pid].subtotal += precio * d.cantidad;
         mapaProducto[pid].utilidad += (precio - costo) * d.cantidad;
       });
 
-      const filas = Object.values(mapaProducto);
-      const totalArticulos = filas.reduce((a, r) => a + r.cantidad, 0);
-      const totalIngresos  = filas.reduce((a, r) => a + r.total, 0);
-      const totalUtilidad  = filas.reduce((a, r) => a + r.utilidad, 0);
+      const filas            = Object.values(mapaProducto);
+      const totalArticulos   = filas.reduce((a, r) => a + r.cantidad, 0);
+      const subtotalBruto    = filas.reduce((a, r) => a + r.subtotal, 0);
+      const utilidadBruta    = filas.reduce((a, r) => a + r.utilidad, 0);
+      const totalDescuentos  = ventas.reduce((a, v) => a + Number(v.descuento_aplicado ?? 0), 0);
+      const ingresoNeto      = subtotalBruto - totalDescuentos;
+      const gananciaNeta     = utilidadBruta - totalDescuentos;
+
+      // ── Paleta de colores ──────────────────────
+      const ROSA       = [224, 69, 123];    // #e0457b
+      const ROSA_LT    = [255, 179, 193];   // #FFB3C1
+      const PURPURA    = [155, 89, 182];    // #9b59b6
+      const TEAL       = [46, 196, 182];    // #2ec4b6
+      const NARANJA    = [230, 126, 34];    // descuentos
+      const ROJO       = [192, 57, 43];
+      const GRIS_OSC   = [58, 37, 53];      // --text
+      const GRIS_LT    = [255, 248, 248];   // --bg
+
+      const fechaStr     = hoy.toLocaleDateString('es-GT', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+      const horaStr      = hoy.toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit' });
+      const archivoFecha = hoy.toISOString().slice(0, 10);
 
       // ── Construir PDF ──────────────────────────
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
+      const PW  = 216; // ancho carta en mm
 
-      const ROSA    = [224, 69, 123];   // #e0457b
-      const PURPURA = [155, 89, 182];   // #9b59b6
-      const GRIS    = [80, 50, 70];
-      const GRIS_LT = [245, 240, 243];
-
-      const fechaStr  = hoy.toLocaleDateString('es-GT', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-      const horaStr   = hoy.toLocaleTimeString('es-GT', { hour: '2-digit', minute: '2-digit' });
-      const archivoFecha = hoy.toISOString().slice(0, 10);
-
-      // Encabezado — franja de color
+      // Franja de cabecera
       doc.setFillColor(...ROSA);
-      doc.rect(0, 0, 216, 32, 'F');
+      doc.rect(0, 0, PW, 34, 'F');
 
       doc.setTextColor(255, 255, 255);
-      doc.setFontSize(18);
       doc.setFont('helvetica', 'bold');
-      doc.text('Variedades Anmery', 14, 13);
+      doc.setFontSize(20);
+      doc.text('Variedades Anmery', 14, 14);
 
-      doc.setFontSize(10);
       doc.setFont('helvetica', 'normal');
-      doc.text('Reporte de Cierre de Caja', 14, 21);
-      doc.text(`Generado: ${fechaStr}  ${horaStr}`, 14, 28);
+      doc.setFontSize(9);
+      doc.text('REPORTE DE CIERRE DE CAJA', 14, 21);
+      doc.text(`Fecha: ${fechaStr}   Hora: ${horaStr}`, 14, 27);
+      doc.text(`Transacciones del día: ${ventas.length}   Artículos despachados: ${totalArticulos}`, 14, 32);
 
-      // Línea decorativa
+      // Línea acento
       doc.setFillColor(...PURPURA);
-      doc.rect(0, 32, 216, 2, 'F');
+      doc.rect(0, 34, PW, 1.5, 'F');
 
-      // Tabla de productos
+      // ── Tabla de productos ─────────────────────
       doc.autoTable({
         startY: 40,
-        head: [['Producto', 'Cant.', 'P. Venta ($)', 'Costo ($)', 'Total ($)', 'Utilidad ($)']],
+        head: [['Producto', 'Cant.', 'P. Venta', 'Costo', 'Subtotal', 'Utilidad']],
         body: filas.map(r => [
           r.nombre,
           r.cantidad,
-          r.precio.toFixed(2),
-          r.costo.toFixed(2),
-          r.total.toFixed(2),
-          r.utilidad.toFixed(2),
+          '$' + r.precio.toFixed(2),
+          '$' + r.costo.toFixed(2),
+          '$' + r.subtotal.toFixed(2),
+          '$' + r.utilidad.toFixed(2),
         ]),
         headStyles: {
-          fillColor: PURPURA,
-          textColor: [255, 255, 255],
+          fillColor: ROSA_LT,
+          textColor: GRIS_OSC,
           fontStyle: 'bold',
-          fontSize: 9,
+          fontSize:  9,
+          halign:    'center',
         },
         bodyStyles: {
-          fontSize: 9,
-          textColor: GRIS,
+          fontSize:  9,
+          textColor: GRIS_OSC,
         },
         alternateRowStyles: { fillColor: GRIS_LT },
         columnStyles: {
-          0: { cellWidth: 70 },
-          1: { halign: 'center' },
+          0: { cellWidth: 68 },
+          1: { halign: 'center',  fontStyle: 'bold' },
           2: { halign: 'right' },
-          3: { halign: 'right' },
-          4: { halign: 'right', fontStyle: 'bold' },
-          5: { halign: 'right', fontStyle: 'bold', textColor: [46, 196, 182] },
+          3: { halign: 'right',   textColor: [140, 100, 120] },
+          4: { halign: 'right',   fontStyle: 'bold' },
+          5: { halign: 'right',   fontStyle: 'bold', textColor: TEAL },
         },
         margin: { left: 14, right: 14 },
         theme: 'grid',
+        tableLineColor: [230, 210, 220],
+        tableLineWidth: 0.2,
       });
 
-      // Bloque resumen
-      const y = doc.lastAutoTable.finalY + 10;
+      // ── Bloque de resumen financiero ───────────
+      // Construir filas del resumen como mini-tabla alineada a la derecha
+      const yBase  = doc.lastAutoTable.finalY + 8;
+      const LBL_X  = 118;   // columna etiqueta (alineada a la derecha)
+      const VAL_X  = 202;   // columna valor (pegada al margen derecho)
+      const ROW_H  = 8;
 
-      doc.setFillColor(...GRIS_LT);
-      doc.roundedRect(14, y, 188, 38, 3, 3, 'F');
+      // Fondo del bloque
+      const bloqueH = totalDescuentos > 0 ? 46 : 36;
+      doc.setFillColor(250, 244, 247);
       doc.setDrawColor(...ROSA);
-      doc.setLineWidth(0.5);
-      doc.roundedRect(14, y, 188, 38, 3, 3, 'S');
+      doc.setLineWidth(0.4);
+      doc.roundedRect(110, yBase, 92, bloqueH, 2, 2, 'FD');
 
-      doc.setFontSize(11);
+      // Título del bloque
       doc.setFont('helvetica', 'bold');
-      doc.setTextColor(...GRIS);
-      doc.text('Resumen del Día', 20, y + 8);
-
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'normal');
-
-      const col1 = 20, col2 = 80, col3 = 150;
-      const fy   = y + 18;
-
-      doc.setTextColor(...GRIS);
-      doc.text('Artículos Vendidos:', col1, fy);
-      doc.text('Ingresos Totales:', col2, fy);
-      doc.text('Ganancia Neta:', col3, fy);
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(13);
-
-      doc.setTextColor(...PURPURA);
-      doc.text(String(totalArticulos), col1, fy + 9);
-
-      doc.setTextColor(...ROSA);
-      doc.text('$' + totalIngresos.toFixed(2), col2, fy + 9);
-
-      doc.setTextColor(46, 196, 182);
-      doc.text('$' + totalUtilidad.toFixed(2), col3, fy + 9);
-
-      // Pie de página
       doc.setFontSize(8);
+      doc.setTextColor(...PURPURA);
+      doc.text('RESUMEN FINANCIERO', LBL_X, yBase + 6);
+
+      // Línea separadora bajo el título
+      doc.setDrawColor(...PURPURA);
+      doc.setLineWidth(0.3);
+      doc.line(LBL_X, yBase + 7.5, VAL_X, yBase + 7.5);
+
+      // Helper para imprimir una fila etiqueta / valor
+      const filaResumen = (label, valor, rowIndex, colorValor) => {
+        const y = yBase + 14 + rowIndex * ROW_H;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        doc.setTextColor(...GRIS_OSC);
+        doc.text(label, LBL_X, y);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(...colorValor);
+        doc.text(valor, VAL_X, y, { align: 'right' });
+      };
+
+      filaResumen('Subtotal Bruto:',        '$' + subtotalBruto.toFixed(2),   0, GRIS_OSC);
+
+      if (totalDescuentos > 0) {
+        filaResumen('Descuentos Otorgados:', '- $' + totalDescuentos.toFixed(2), 1, ROJO);
+        // Línea en el centro del hueco entre fila 1 (y+22) y fila 2 (y+30) → y+26
+        const yDiv = yBase + 14 + 1 * ROW_H + (ROW_H / 2);
+        doc.setDrawColor(200, 180, 190);
+        doc.setLineWidth(0.2);
+        doc.line(LBL_X, yDiv, VAL_X, yDiv);
+        filaResumen('Ingreso Total Neto:',  '$' + ingresoNeto.toFixed(2),  2, ROSA);
+        filaResumen('Ganancia Neta Real:',  '$' + gananciaNeta.toFixed(2), 3, TEAL);
+      } else {
+        // Línea en el centro del hueco entre fila 0 (y+14) y fila 1 (y+22) → y+18
+        const yDiv = yBase + 14 + 0 * ROW_H + (ROW_H / 2);
+        doc.setDrawColor(200, 180, 190);
+        doc.setLineWidth(0.2);
+        doc.line(LBL_X, yDiv, VAL_X, yDiv);
+        filaResumen('Ingreso Total Neto:',  '$' + ingresoNeto.toFixed(2),  1, ROSA);
+        filaResumen('Ganancia Neta Real:',  '$' + gananciaNeta.toFixed(2), 2, TEAL);
+      }
+
+      // ── Pie de página ──────────────────────────
+      doc.setFontSize(7.5);
       doc.setFont('helvetica', 'italic');
-      doc.setTextColor(180, 160, 170);
-      doc.text('Documento generado automáticamente por el sistema POS Variedades Anmery', 14, 274);
+      doc.setTextColor(180, 150, 165);
+      doc.text(
+        'Documento generado automáticamente por el sistema POS · Variedades Anmery',
+        PW / 2, 274, { align: 'center' }
+      );
 
       doc.save(`Cierre_Anmery_${archivoFecha}.pdf`);
       return true;
@@ -566,7 +667,7 @@ function posApp() {
         if (error) throw error;
 
         // 3. Resetear vista de reportes
-        this.reporte = { ingresos: 0, unidades: 0, utilidad: 0, ventas: 0, detalle: [] };
+        this.reporte = { subtotalBruto: 0, ingresos: 0, unidades: 0, utilidadBruta: 0, utilidad: 0, ventas: 0, descuentos: 0, detalle: [] };
         this.toast(`✔ Cierre completado — ${data.ventas_borradas} venta(s) archivadas en PDF`);
 
       } catch (err) {
