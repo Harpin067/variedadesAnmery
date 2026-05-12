@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1280, initial-scale=1.0" />
+  <meta name="theme-color" content="#fff0f5" />
+  <title>Variedades Anmery</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.5/dist/cdn.min.js"></script>
+
+  <style>
+    /* ── TOKENS ─────────────────────────────── */
+    :root {
+      --bg:          #fff8f8;
+      --surface:     #ffffff;
+      --surface2:    #fff0f5;
+      --border:      #f0d6e0;
+      --primary:     #e0457b;
+      --primary-dk:  #c23468;
+      --primary-lt:  #fde8f1;
+      --accent:      #9b59b6;
+      --accent-lt:   #f3e8fa;
+      --coral:       #ff7b6b;
+      --coral-lt:    #fff0ee;
+      --teal:        #2ec4b6;
+      --teal-lt:     #e8faf9;
+      --gold:        #f4a261;
+      --gold-lt:     #fff4e8;
+      --text:        #3a2535;
+      --text-muted:  #a07090;
+      --radius:      14px;
+      --radius-sm:   8px;
+      --gap:         10px;
+      --touch-min:   52px;
+      --font:        'Segoe UI', system-ui, sans-serif;
+      --shadow-sm:   0 2px 8px rgba(224,69,123,.12);
+      --shadow-md:   0 4px 20px rgba(224,69,123,.18);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── TOPBAR ──────────────────────────────── */
+    #topbar {
+      height: 56px;
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      padding: 0 18px;
+      border-bottom: 2px solid var(--border);
+      flex-shrink: 0;
+      gap: 14px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    #topbar h1 {
+      font-size: 1.1rem;
+      font-weight: 800;
+      color: var(--primary);
+      letter-spacing: .03em;
+      white-space: nowrap;
+    }
+    #topbar h1 span { color: var(--accent); }
+
+    /* ── NAV TABS ────────────────────────────── */
+    #nav-tabs {
+      display: flex;
+      gap: 6px;
+      margin-left: auto;
+    }
+
+    .tab-btn {
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 20px;
+      border: 2px solid transparent;
+      background: var(--surface2);
+      color: var(--text-muted);
+      font-size: .8rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all .2s;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tab-btn:hover  { background: var(--primary-lt); color: var(--primary); }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary-dk);
+      box-shadow: var(--shadow-sm);
+    }
+
+    #turno-badge {
+      font-size: .72rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      padding: 4px 10px;
+      background: var(--surface2);
+      border-radius: 20px;
+    }
+
+    /* ── MAIN ────────────────────────────────── */
+    #main { flex: 1; overflow: hidden; display: flex; }
+
+    /* ── LOADER ──────────────────────────────── */
+    #loader {
+      position: fixed; inset: 0;
+      background: var(--bg);
+      display: flex; align-items: center; justify-content: center;
+      flex-direction: column; gap: 14px; z-index: 1000;
+    }
+    .spinner {
+      width: 44px; height: 44px;
+      border: 4px solid var(--border);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ════════════════════════════════════════════
+       VISTA: POS (70/30)
+    ════════════════════════════════════════════ */
+    #vista-pos {
+      display: flex;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    /* Panel izquierdo */
+    #panel-left {
+      width: 70%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border-right: 2px solid var(--border);
+    }
+
+    /* Barra búsqueda */
+    #search-bar {
+      padding: 8px 10px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    #search {
+      width: 100%;
+      height: 38px;
+      background: var(--surface2);
+      border: 2px solid var(--border);
+      border-radius: 20px;
+      color: var(--text);
+      padding: 0 16px;
+      font-size: .9rem;
+      outline: none;
+      transition: border-color .2s;
+    }
+    #search:focus { border-color: var(--primary); }
+
+    /* Categorías strip */
+    #cat-strip {
+      display: flex;
+      gap: 6px;
+      padding: 8px 10px;
+      overflow-x: auto;
+      flex-shrink: 0;
+      scrollbar-width: none;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    #cat-strip::-webkit-scrollbar { display: none; }
+
+    .cat-btn {
+      min-width: var(--touch-min);
+      height: var(--touch-min);
+      border: 2px solid transparent;
+      border-radius: var(--radius);
+      cursor: pointer;
+      font-size: .68rem;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 4px 10px;
+      white-space: nowrap;
+      transition: transform .1s, box-shadow .15s;
+      flex-shrink: 0;
+      text-shadow: 0 1px 2px rgba(0,0,0,.25);
+    }
+    .cat-btn:active { transform: scale(.93); }
+    .cat-btn.active { border-color: var(--text); box-shadow: var(--shadow-md); transform: scale(1.05); }
+    .cat-btn .cat-ico { font-size: 1.3rem; line-height: 1; }
+
+    /* Grid productos */
+    #prod-grid {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+      gap: var(--gap);
+      align-content: start;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    .prod-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 10px 9px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      border: 2px solid var(--border);
+      transition: border-color .15s, transform .1s, box-shadow .15s;
+      min-height: 88px;
+      position: relative;
+      user-select: none;
+    }
+    .prod-card:hover  { border-color: var(--primary); box-shadow: var(--shadow-sm); }
+    .prod-card:active { transform: scale(.96); }
+    .prod-card .p-nombre { font-size: .76rem; font-weight: 600; line-height: 1.3; flex: 1; color: var(--text); }
+    .prod-card .p-precio { font-size: 1rem; font-weight: 800; color: var(--primary); }
+    .prod-card .p-stock  { font-size: .65rem; color: var(--text-muted); }
+    .prod-card .p-stock.low { color: var(--coral); font-weight: 700; }
+    .prod-card .p-stock.neg { color: var(--accent); font-weight: 700; }
+
+    /* Panel derecho — Ticket */
+    #panel-right {
+      width: 30%;
+      display: flex;
+      flex-direction: column;
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    #ticket-header {
+      padding: 12px 14px 8px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      background: var(--primary-lt);
+    }
+    #ticket-header h2 { font-size: .95rem; font-weight: 800; color: var(--primary); }
+    #ticket-header small { color: var(--text-muted); font-size: .7rem; }
+
+    #ticket-items {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    .ticket-row {
+      background: var(--surface2);
+      border-radius: var(--radius-sm);
+      padding: 7px 9px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 3px 8px;
+      align-items: center;
+      border: 1px solid var(--border);
+    }
+    .ticket-row .tr-nombre { font-size: .75rem; font-weight: 600; grid-column: 1; }
+    .ticket-row .tr-precio { font-size: .8rem; color: var(--primary); font-weight: 800; text-align: right; }
+    .ticket-row .tr-qty    { display: flex; align-items: center; gap: 5px; grid-column: 1; }
+
+    .qty-btn {
+      width: 26px; height: 26px;
+      border: 2px solid var(--border);
+      background: var(--surface);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 1rem;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .qty-btn:hover { background: var(--primary-lt); border-color: var(--primary); }
+    .qty-num { font-size: .82rem; font-weight: 800; min-width: 22px; text-align: center; color: var(--text); }
+
+    .btn-del {
+      width: 26px; height: 26px;
+      background: none; border: none;
+      color: var(--coral); cursor: pointer; font-size: .9rem;
+    }
+
+    /* Ticket footer */
+    #ticket-footer {
+      flex-shrink: 0;
+      border-top: 2px solid var(--border);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: var(--surface);
+    }
+
+    .total-row { display: flex; justify-content: space-between; align-items: baseline; }
+    .total-label { font-size: .8rem; color: var(--text-muted); font-weight: 600; }
+    .total-valor { font-size: 1.7rem; font-weight: 900; color: var(--primary); }
+
+    #btn-cobrar {
+      height: 54px;
+      background: linear-gradient(135deg, var(--primary), var(--primary-dk));
+      border: none;
+      border-radius: var(--radius);
+      color: #fff;
+      font-size: 1.1rem;
+      font-weight: 900;
+      cursor: pointer;
+      letter-spacing: .05em;
+      box-shadow: var(--shadow-md);
+      transition: filter .2s, transform .1s;
+    }
+    #btn-cobrar:hover   { filter: brightness(1.08); }
+    #btn-cobrar:active  { transform: scale(.97); }
+    #btn-cobrar:disabled { opacity: .4; cursor: not-allowed; }
+
+    #btn-limpiar {
+      background: none;
+      border: 2px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-muted);
+      font-size: .75rem;
+      padding: 6px;
+      cursor: pointer;
+    }
+    #btn-limpiar:hover { color: var(--coral); border-color: var(--coral); }
+
+    /* ════════════════════════════════════════════
+       VISTA: AGREGAR PRODUCTO
+    ════════════════════════════════════════════ */
+    .vista-panel {
+      width: 100%;
+      overflow-y: auto;
+      padding: 24px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    .vista-titulo {
+      font-size: 1.3rem;
+      font-weight: 900;
+      color: var(--primary);
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .form-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 2px solid var(--border);
+      padding: 24px;
+      max-width: 520px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .form-grid .full { grid-column: 1 / -1; }
+
+    .form-label {
+      display: block;
+      font-size: .75rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+
+    .form-input, .form-select {
+      width: 100%;
+      height: 42px;
+      background: var(--surface2);
+      border: 2px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      padding: 0 12px;
+      font-size: .9rem;
+      outline: none;
+      transition: border-color .2s;
+      font-family: var(--font);
+    }
+    .form-input:focus, .form-select:focus { border-color: var(--primary); }
+
+    .btn-primary {
+      height: 46px;
+      background: linear-gradient(135deg, var(--primary), var(--primary-dk));
+      border: none;
+      border-radius: var(--radius-sm);
+      color: #fff;
+      font-size: .95rem;
+      font-weight: 800;
+      cursor: pointer;
+      padding: 0 24px;
+      box-shadow: var(--shadow-sm);
+      transition: filter .2s;
+    }
+    .btn-primary:hover    { filter: brightness(1.08); }
+    .btn-primary:disabled { opacity: .4; cursor: not-allowed; }
+
+    /* ════════════════════════════════════════════
+       VISTA: INVENTARIO
+    ════════════════════════════════════════════ */
+    .inv-table-wrap {
+      overflow-x: auto;
+      border-radius: var(--radius);
+      border: 2px solid var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .inv-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .82rem;
+      background: var(--surface);
+    }
+
+    .inv-table thead th {
+      background: var(--primary);
+      color: #fff;
+      padding: 10px 12px;
+      text-align: left;
+      font-weight: 700;
+      font-size: .75rem;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      white-space: nowrap;
+    }
+
+    .inv-table tbody tr { border-bottom: 1px solid var(--border); transition: background .15s; }
+    .inv-table tbody tr:hover { background: var(--primary-lt); }
+    .inv-table tbody td { padding: 9px 12px; color: var(--text); vertical-align: middle; }
+
+    .stock-neg { color: var(--accent); font-weight: 800; }
+    .stock-low { color: var(--coral); font-weight: 700; }
+
+    .stock-edit-wrap { display: flex; align-items: center; gap: 6px; }
+    .stock-input {
+      width: 70px;
+      height: 32px;
+      border: 2px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface2);
+      color: var(--text);
+      padding: 0 8px;
+      font-size: .85rem;
+      font-weight: 700;
+      outline: none;
+      text-align: center;
+      transition: border-color .2s;
+    }
+    .stock-input:focus { border-color: var(--primary); }
+
+    .btn-stock-save {
+      height: 32px;
+      padding: 0 12px;
+      background: var(--teal);
+      border: none;
+      border-radius: 6px;
+      color: #fff;
+      font-size: .75rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: filter .15s;
+    }
+    .btn-stock-save:hover { filter: brightness(1.1); }
+
+    /* ════════════════════════════════════════════
+       VISTA: REPORTES
+    ════════════════════════════════════════════ */
+    .reportes-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 2px solid var(--border);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: var(--shadow-sm);
+    }
+    .kpi-card.pink   { border-color: var(--primary); background: var(--primary-lt); }
+    .kpi-card.purple { border-color: var(--accent);  background: var(--accent-lt); }
+    .kpi-card.teal   { border-color: var(--teal);    background: var(--teal-lt); }
+
+    .kpi-label { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+    .kpi-valor { font-size: 1.9rem; font-weight: 900; color: var(--text); line-height: 1.1; }
+    .kpi-card.pink   .kpi-valor { color: var(--primary); }
+    .kpi-card.purple .kpi-valor { color: var(--accent); }
+    .kpi-card.teal   .kpi-valor { color: var(--teal); }
+    .kpi-sub { font-size: .72rem; color: var(--text-muted); }
+
+    .rep-table-wrap {
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 2px solid var(--border);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .rep-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .82rem;
+    }
+    .rep-table thead th {
+      background: var(--accent);
+      color: #fff;
+      padding: 10px 14px;
+      text-align: left;
+      font-weight: 700;
+      font-size: .75rem;
+      text-transform: uppercase;
+    }
+    .rep-table tbody tr { border-bottom: 1px solid var(--border); }
+    .rep-table tbody tr:hover { background: var(--accent-lt); }
+    .rep-table tbody td { padding: 9px 14px; }
+
+    /* ── BOTÓN CIERRE DE DÍA ─────────────────── */
+    .btn-cierre {
+      height: 46px;
+      padding: 0 20px;
+      background: linear-gradient(135deg, #c0392b, #96281b);
+      border: none;
+      border-radius: var(--radius-sm);
+      color: #fff;
+      font-size: .92rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(192,57,43,.35);
+      transition: filter .2s, transform .1s;
+      letter-spacing: .02em;
+    }
+    .btn-cierre:hover    { filter: brightness(1.1); }
+    .btn-cierre:active   { transform: scale(.97); }
+    .btn-cierre:disabled { opacity: .4; cursor: not-allowed; }
+
+    /* ── ERROR BANNER ────────────────────────── */
+    .error-banner {
+      padding: 14px 16px;
+      background: #fff0f0;
+      color: #c23468;
+      margin: 10px;
+      border-radius: var(--radius-sm);
+      font-size: .78rem;
+      font-family: monospace;
+      word-break: break-all;
+      line-height: 1.5;
+      border: 2px solid #ffd6e0;
+    }
+
+    /* ── TOAST ───────────────────────────────── */
+    #toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--teal);
+      color: #fff;
+      padding: 10px 24px;
+      border-radius: 30px;
+      font-size: .85rem;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .3s;
+      z-index: 999;
+      box-shadow: var(--shadow-md);
+    }
+    #toast.show { opacity: 1; }
+    #toast.err  { background: var(--coral); }
+
+    /* ── UTIL ────────────────────────────────── */
+    .mt-16 { margin-top: 16px; }
+    .text-muted { color: var(--text-muted); }
+  </style>
+</head>
+
+<body x-data="posApp()" x-init="init()">
+
+  <!-- LOADER -->
+  <div id="loader" x-show="cargando" x-transition.opacity>
+    <div class="spinner"></div>
+    <p style="color:var(--text-muted);font-size:.85rem;font-weight:600">Cargando Variedades Anmery…</p>
+  </div>
+
+  <!-- TOPBAR -->
+  <div id="topbar">
+    <h1>🌸 Variedades <span>Anmery</span></h1>
+
+    <div id="nav-tabs">
+      <button class="tab-btn" :class="{ active: vista === 'pos' }"
+              @click="cambiarVista('pos')">🛒 Realizar Venta</button>
+      <button class="tab-btn" :class="{ active: vista === 'agregar' }"
+              @click="cambiarVista('agregar')">➕ Agregar Producto</button>
+      <button class="tab-btn" :class="{ active: vista === 'inventario' }"
+              @click="cambiarVista('inventario')">📦 Inventario</button>
+      <button class="tab-btn" :class="{ active: vista === 'reportes' }"
+              @click="cambiarVista('reportes')">📊 Reportes</button>
+    </div>
+
+    <span id="turno-badge" x-text="turnoHora"></span>
+  </div>
+
+  <!-- MAIN -->
+  <div id="main">
+
+    <!-- ══════════════════════════════════
+         VISTA: POS
+    ══════════════════════════════════ -->
+    <div id="vista-pos" x-show="vista === 'pos'">
+
+      <!-- Panel izquierdo -->
+      <div id="panel-left">
+
+        <!-- Error banner -->
+        <div class="error-banner" x-show="errorMsg">
+          <strong>Error de conexión:</strong><br>
+          <span x-text="errorMsg"></span>
+        </div>
+
+        <!-- Búsqueda -->
+        <div id="search-bar">
+          <input id="search" type="search" placeholder="🔍 Buscar producto…"
+                 x-model="query"
+                 @input="buscar()"
+                 @search="buscar()"
+                 autocomplete="off"
+                 spellcheck="false" />
+        </div>
+
+        <!-- Categorías -->
+        <div id="cat-strip">
+          <button class="cat-btn" :class="{ active: catActiva === null }"
+                  style="background:linear-gradient(135deg,#e0457b,#9b59b6)"
+                  @click="filtrarCat(null)">
+            <span class="cat-ico">🏪</span> Todo
+          </button>
+          <template x-for="c in categorias" :key="c.id">
+            <button class="cat-btn"
+                    :style="'background:' + c.color_ui"
+                    :class="{ active: catActiva === c.id }"
+                    @click="filtrarCat(c.id)">
+              <span class="cat-ico" x-text="c.icono"></span>
+              <span x-text="c.nombre"></span>
+            </button>
+          </template>
+        </div>
+
+        <!-- Grid productos -->
+        <div id="prod-grid">
+          <template x-for="p in productosFiltrados" :key="p.id">
+            <div class="prod-card" @click="agregarItem(p)">
+              <span class="p-nombre" x-text="p.nombre"></span>
+              <span class="p-precio" x-text="'$' + Number(p.precio_venta).toFixed(2)"></span>
+              <span class="p-stock"
+                    :class="{
+                      low: p.stock_actual <= p.stock_minimo && p.stock_actual > 0,
+                      neg: p.stock_actual < 0
+                    }"
+                    x-text="p.stock_actual < 0
+                      ? '⚠ Stock: ' + p.stock_actual
+                      : p.stock_actual === 0
+                        ? '⚠ Sin stock'
+                        : 'Stock: ' + p.stock_actual">
+              </span>
+            </div>
+          </template>
+
+          <p x-show="productosFiltrados.length === 0 && !cargando"
+             style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:30px;font-size:.85rem">
+            Sin resultados para "<span x-text="query"></span>"
+          </p>
+        </div>
+      </div>
+
+      <!-- Panel derecho — Ticket -->
+      <div id="panel-right">
+        <div id="ticket-header">
+          <h2>🧾 Ticket de Venta</h2>
+          <small x-text="ticket.length + ' ítem(s) · Efectivo'"></small>
+        </div>
+
+        <div id="ticket-items">
+          <template x-for="(item, idx) in ticket" :key="item.id">
+            <div class="ticket-row">
+              <span class="tr-nombre" x-text="item.nombre"></span>
+              <span class="tr-precio" x-text="'$' + (Number(item.precio_venta) * item.qty).toFixed(2)"></span>
+              <div class="tr-qty">
+                <button class="qty-btn" @click="cambiarQty(idx, -1)">−</button>
+                <span class="qty-num" x-text="item.qty"></span>
+                <button class="qty-btn" @click="cambiarQty(idx, +1)">+</button>
+                <button class="btn-del" @click="quitarItem(idx)">✕</button>
+              </div>
+            </div>
+          </template>
+
+          <p x-show="ticket.length === 0"
+             style="text-align:center;color:var(--text-muted);padding:24px;font-size:.82rem">
+            Toca un producto para agregarlo al ticket
+          </p>
+        </div>
+
+        <div id="ticket-footer">
+          <div class="total-row">
+            <span class="total-label">TOTAL USD</span>
+            <span class="total-valor" x-text="'$' + total.toFixed(2)"></span>
+          </div>
+
+          <button id="btn-cobrar"
+                  :disabled="ticket.length === 0 || procesando"
+                  @click="cobrar()">
+            <span x-show="!procesando">💵 COBRAR EN EFECTIVO</span>
+            <span x-show="procesando">Procesando…</span>
+          </button>
+
+          <button id="btn-limpiar" @click="limpiarTicket()">🗑 Limpiar ticket</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════
+         VISTA: AGREGAR PRODUCTO
+    ══════════════════════════════════ -->
+    <div class="vista-panel" x-show="vista === 'agregar'">
+      <div class="vista-titulo">➕ Agregar Nuevo Producto</div>
+
+      <div class="form-card">
+        <div class="form-grid">
+
+          <div class="full">
+            <label class="form-label">Categoría</label>
+            <select class="form-select" x-model="formProd.categoria_id">
+              <option value="">— Selecciona —</option>
+              <template x-for="c in categorias" :key="c.id">
+                <option :value="c.id" x-text="c.icono + ' ' + c.nombre"></option>
+              </template>
+            </select>
+          </div>
+
+          <div class="full">
+            <label class="form-label">Nombre del Producto</label>
+            <input class="form-input" type="text" placeholder="Ej: Perfume Floral 50ml"
+                   x-model="formProd.nombre" />
+          </div>
+
+          <div>
+            <label class="form-label">Precio de Venta ($)</label>
+            <input class="form-input" type="number" min="0" step="0.01" placeholder="0.00"
+                   x-model="formProd.precio_venta" />
+          </div>
+
+          <div>
+            <label class="form-label">Costo de Compra ($)</label>
+            <input class="form-input" type="number" min="0" step="0.01" placeholder="0.00"
+                   x-model="formProd.costo_compra" />
+          </div>
+
+          <div>
+            <label class="form-label">Stock Inicial</label>
+            <input class="form-input" type="number" min="0" placeholder="0"
+                   x-model="formProd.stock_actual" />
+          </div>
+
+          <div>
+            <label class="form-label">Stock Mínimo (alerta)</label>
+            <input class="form-input" type="number" min="0" placeholder="5"
+                   x-model="formProd.stock_minimo" />
+          </div>
+
+          <div>
+            <label class="form-label">Código de Barras (opcional)</label>
+            <input class="form-input" type="text" placeholder="Dejar vacío si no aplica"
+                   x-model="formProd.codigo_barras" />
+          </div>
+
+        </div>
+
+        <div class="mt-16">
+          <button class="btn-primary" :disabled="procesando" @click="guardarProducto()">
+            <span x-show="!procesando">💾 Guardar Producto</span>
+            <span x-show="procesando">Guardando…</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════
+         VISTA: INVENTARIO
+    ══════════════════════════════════ -->
+    <div class="vista-panel" x-show="vista === 'inventario'">
+      <div class="vista-titulo">📦 Gestión de Inventario</div>
+
+      <div class="inv-table-wrap">
+        <table class="inv-table">
+          <thead>
+            <tr>
+              <th>Producto</th>
+              <th>Categoría</th>
+              <th>Precio Venta</th>
+              <th>Stock Actual</th>
+              <th>Ajustar Stock</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="p in _productos" :key="p.id">
+              <tr>
+                <td x-text="p.nombre"></td>
+                <td x-text="nombreCategoria(p.categoria_id)"></td>
+                <td x-text="'$' + Number(p.precio_venta).toFixed(2)"></td>
+                <td>
+                  <span :class="{
+                          'stock-neg': p.stock_actual < 0,
+                          'stock-low': p.stock_actual <= p.stock_minimo && p.stock_actual >= 0
+                        }"
+                        x-text="p.stock_actual">
+                  </span>
+                </td>
+                <td>
+                  <div class="stock-edit-wrap">
+                    <input class="stock-input" type="number"
+                           :x-ref="'stock-' + p.id"
+                           :id="'stock-' + p.id"
+                           :value="p.stock_actual"
+                           @keydown.enter="actualizarStock(p, $el.value)" />
+                    <button class="btn-stock-save"
+                            @click="actualizarStock(p, document.getElementById('stock-' + p.id).value)">
+                      ✔ Guardar
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════
+         VISTA: REPORTES
+    ══════════════════════════════════ -->
+    <div class="vista-panel" x-show="vista === 'reportes'">
+
+      <!-- Encabezado con fecha y botones -->
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:10px;">
+        <div class="vista-titulo" style="margin-bottom:0">
+          📊 Reporte del Día
+          <span style="font-size:.85rem;font-weight:600;color:var(--text-muted);margin-left:8px;"
+                x-text="new Date().toLocaleDateString('es-GT', { weekday:'long', year:'numeric', month:'long', day:'numeric' })">
+          </span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-primary" style="background:linear-gradient(135deg,var(--teal),#1aab9b);"
+                  @click="cargarReporte()" :disabled="cargando">
+            🔄 Actualizar
+          </button>
+          <button class="btn-cierre"
+                  @click="cierreDeDia()" :disabled="procesando || reporte.detalle.length === 0">
+            <span x-show="!procesando">📄 Generar PDF de Cierre y Limpiar Día</span>
+            <span x-show="procesando">Generando PDF…</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="reportes-grid">
+        <div class="kpi-card pink">
+          <span class="kpi-label">💵 Ventas Totales</span>
+          <span class="kpi-valor" x-text="'$' + reporte.ingresos.toFixed(2)"></span>
+          <span class="kpi-sub" x-text="reporte.ventas + ' transacción(es) hoy'"></span>
+        </div>
+        <div class="kpi-card purple">
+          <span class="kpi-label">🛍 Artículos Vendidos</span>
+          <span class="kpi-valor" x-text="reporte.unidades"></span>
+          <span class="kpi-sub">unidades despachadas</span>
+        </div>
+        <div class="kpi-card teal">
+          <span class="kpi-label">📈 Ganancia Neta</span>
+          <span class="kpi-valor" x-text="'$' + reporte.utilidad.toFixed(2)"></span>
+          <span class="kpi-sub">venta − costo de compra</span>
+        </div>
+      </div>
+
+      <!-- Tabla de detalle -->
+      <div class="rep-table-wrap" x-show="reporte.detalle.length > 0">
+        <table class="rep-table">
+          <thead>
+            <tr>
+              <th>Producto</th>
+              <th style="text-align:center">Cant.</th>
+              <th style="text-align:right">P. Venta</th>
+              <th style="text-align:right">P. Costo</th>
+              <th style="text-align:right">Subtotal</th>
+              <th style="text-align:right">Utilidad</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="r in reporte.detalle" :key="r.nombre">
+              <tr>
+                <td x-text="r.nombre"></td>
+                <td style="text-align:center;font-weight:700;" x-text="r.cantidad"></td>
+                <td style="text-align:right" x-text="'$' + Number(r.precio_unitario).toFixed(2)"></td>
+                <td style="text-align:right;color:var(--text-muted)" x-text="'$' + Number(r.costo_compra).toFixed(2)"></td>
+                <td style="text-align:right;font-weight:700;color:var(--primary)"
+                    x-text="'$' + (r.cantidad * r.precio_unitario).toFixed(2)"></td>
+                <td style="text-align:right;font-weight:700;color:var(--teal)"
+                    x-text="'$' + (r.cantidad * (r.precio_unitario - r.costo_compra)).toFixed(2)"></td>
+              </tr>
+            </template>
+            <!-- Fila de totales -->
+            <tr style="background:var(--primary-lt);font-weight:900;border-top:2px solid var(--border);">
+              <td>TOTAL</td>
+              <td style="text-align:center" x-text="reporte.unidades"></td>
+              <td></td>
+              <td></td>
+              <td style="text-align:right;color:var(--primary)" x-text="'$' + reporte.ingresos.toFixed(2)"></td>
+              <td style="text-align:right;color:var(--teal)" x-text="'$' + reporte.utilidad.toFixed(2)"></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p x-show="reporte.detalle.length === 0 && !cargando"
+         style="text-align:center;color:var(--text-muted);padding:48px;font-size:.95rem">
+        📭 No hay ventas registradas hoy.
+      </p>
+
+    </div>
+
+  </div><!-- /main -->
+
+  <!-- TOAST -->
+  <div id="toast" :class="{ show: toastVisible, err: toastError }" x-text="toastMsg"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
